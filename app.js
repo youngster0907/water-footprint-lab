@@ -13,6 +13,12 @@ const components = [
 ];
 const foodColumns = ["품목명", "생산지역", ...components.map(c => c.column), "원문단위", "발표연도", "산정범위", "자료명", "표쪽", "출처URL"];
 const productColumns = ["회사", "모델명", "인증연도", "기준단위", "인증값", "지표단위", "자료명", "출처URL", "수치표URL"];
+const scenarioColumns = ["scenario", "direct_m3_day", "power_kwh_day", "water_l_kwh"];
+const scenarioLabels = {
+  baseline: "기준 (baseline)",
+  process: "공정 개선 (process)",
+  electricity: "전력 조달 변경 (electricity)"
+};
 let foods = [];
 let products = [];
 
@@ -126,6 +132,113 @@ function showProduct() {
   inputError("quantity", "quantity-error", message);
 }
 
+function parseNonNegative(rawValue, fieldName) {
+  const trimmed = String(rawValue ?? "").trim();
+  if (trimmed === "") {
+    return { valid: false, reason: `${fieldName} 값이 비어 있습니다.` };
+  }
+  const num = Number(trimmed);
+  if (!Number.isFinite(num)) {
+    return { valid: false, reason: `${fieldName} 값이 숫자가 아닙니다.` };
+  }
+  if (num < 0) {
+    return { valid: false, reason: `${fieldName} 값이 음수(${num})입니다.` };
+  }
+  return { valid: true, value: num };
+}
+
+async function loadScenarios() {
+  const tbody = byId("scenario-tbody");
+  const barsContainer = byId("scenario-bars");
+  const errorBox = byId("scenario-error");
+  const chartWrap = byId("scenario-chart-wrap");
+
+  try {
+    const raw = await readTable("./data/scenarios.csv", scenarioColumns);
+    const errors = [];
+    const results = raw.map((row, idx) => {
+      const name = String(row.scenario ?? "").trim() || `${idx + 1}행`;
+      const label = scenarioLabels[name] || name;
+
+      const dCheck = parseNonNegative(row.direct_m3_day, "direct_m3_day");
+      const eCheck = parseNonNegative(row.power_kwh_day, "power_kwh_day");
+      const cCheck = parseNonNegative(row.water_l_kwh, "water_l_kwh");
+
+      const rowErrors = [dCheck, eCheck, cCheck].filter(x => !x.valid).map(x => x.reason);
+      if (rowErrors.length > 0) {
+        errors.push(`[${label}] 오류: ${rowErrors.join(" ")}`);
+        return { label, valid: false, errorText: rowErrors.join(" ") };
+      }
+
+      const D = dCheck.value;
+      const E = eCheck.value;
+      const c = cCheck.value;
+      const I = (E * c) / 1000;
+      const T = D + I;
+      return { label, valid: true, D, E, c, I, T };
+    });
+
+    if (errors.length > 0) {
+      errorBox.textContent = errors.join(" / ");
+    } else {
+      errorBox.textContent = "";
+    }
+
+    tbody.replaceChildren(...results.map(item => {
+      const tr = document.createElement("tr");
+      tr.style.borderBottom = "1px solid #e2e8f0";
+      if (!item.valid) {
+        tr.innerHTML = `
+          <td style="text-align: left; padding: 0.65rem; font-weight: 600;">${item.label}</td>
+          <td colspan="5" style="text-align: left; padding: 0.65rem; color: #b91c1c;">오류: ${item.errorText}</td>
+        `;
+      } else {
+        tr.innerHTML = `
+          <td style="text-align: left; padding: 0.65rem; font-weight: 600;">${item.label}</td>
+          <td style="padding: 0.65rem;">${precise.format(item.D)}</td>
+          <td style="padding: 0.65rem;">${precise.format(item.E)}</td>
+          <td style="padding: 0.65rem;">${precise.format(item.c)}</td>
+          <td style="padding: 0.65rem;">${precise.format(item.I)}</td>
+          <td style="padding: 0.65rem; font-weight: 700;">${precise.format(item.T)}</td>
+        `;
+      }
+      return tr;
+    }));
+
+    const validRows = results.filter(r => r.valid);
+    if (validRows.length > 0) {
+      const maxT = Math.max(...validRows.map(r => r.T), 1);
+      barsContainer.replaceChildren(...validRows.map(item => {
+        const dPct = (item.D / maxT) * 100;
+        const iPct = (item.I / maxT) * 100;
+        const rowDiv = document.createElement("div");
+        rowDiv.innerHTML = `
+          <div style="display: flex; justify-content: space-between; font-size: 0.875rem; margin-bottom: 0.25rem;">
+            <span style="font-weight: 600;">${item.label}</span>
+            <span>D: ${precise.format(item.D)} + I: ${precise.format(item.I)} = <strong>${precise.format(item.T)} m³/일</strong></span>
+          </div>
+          <div style="width: 100%; height: 24px; background: #f1f5f9; border-radius: 4px; overflow: hidden; display: flex;">
+            <div style="width: ${dPct}%; background: #1d4ed8; color: #fff; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; overflow: hidden;" title="공정 직접 D: ${precise.format(item.D)} m³/일">
+              ${item.D > 0 ? precise.format(item.D) : ""}
+            </div>
+            <div style="width: ${iPct}%; background: #0f766e; color: #fff; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; overflow: hidden;" title="전력 간접 I: ${precise.format(item.I)} m³/일">
+              ${item.I > 0 ? precise.format(item.I) : ""}
+            </div>
+          </div>
+        `;
+        return rowDiv;
+      }));
+      chartWrap.hidden = false;
+    } else {
+      chartWrap.hidden = true;
+    }
+
+    byId("scenario-load").hidden = true;
+  } catch (error) {
+    put("scenario-load", "시나리오 CSV를 읽지 못했습니다. " + error.message);
+  }
+}
+
 async function loadFoods() {
   try {
     const raw = await readTable("./data/foods.csv", foodColumns);
@@ -209,3 +322,4 @@ byId("product-select").addEventListener("change", showProduct);
 byId("quantity").addEventListener("input", showProduct);
 loadFoods();
 loadProducts();
+loadScenarios();
