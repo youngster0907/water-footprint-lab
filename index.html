@@ -115,6 +115,44 @@
         </form>
         <details class="disclosure"><summary>공시 소비량 확인</summary><p><strong id="reported-consumption">16,566</strong>천 m³/년 · 수자원 공시의 ‘국내’ 행, ‘2025’ 열</p></details>
       </section>
+
+      <section class="card" aria-labelledby="scenario-title" style="margin-top: 1.5rem;">
+        <h2 id="scenario-title">가상 사업장 하루 물 소비 시나리오 비교</h2>
+        <p class="subtext">공정 직접 소비(D)와 구매 전력 간접 소비(I = E × c ÷ 1,000) 비교 · 단위: m³/일</p>
+        <p id="scenario-load" role="status" class="notice">시나리오 자료를 불러오는 중입니다.</p>
+        <div id="scenario-error" class="field-error" role="alert" style="margin-bottom: 1rem;"></div>
+
+        <div style="overflow-x: auto; margin-top: 1rem;">
+          <table id="scenario-table" style="width: 100%; border-collapse: collapse; text-align: right; font-size: 0.95rem;">
+            <thead>
+              <tr style="border-bottom: 2px solid #cbd5e1; background: #f8fafc;">
+                <th style="text-align: left; padding: 0.65rem;">시나리오</th>
+                <th style="padding: 0.65rem;">공정 직접 D (m³/일)</th>
+                <th style="padding: 0.65rem;">전력 E (kWh/일)</th>
+                <th style="padding: 0.65rem;">원단위 c (L/kWh)</th>
+                <th style="padding: 0.65rem;">전력 간접 I (m³/일)</th>
+                <th style="padding: 0.65rem; font-weight: 700;">합계 T (m³/일)</th>
+              </tr>
+            </thead>
+            <tbody id="scenario-tbody"></tbody>
+          </table>
+        </div>
+
+        <div id="scenario-chart-wrap" style="margin-top: 1.75rem;" hidden>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+            <strong style="font-size: 0.95rem;">시나리오별 누적 물 소비량 (단위: m³/일)</strong>
+            <div style="display: flex; gap: 1rem; font-size: 0.875rem;">
+              <span style="display: inline-flex; align-items: center; gap: 0.35rem;">
+                <i style="display: inline-block; width: 12px; height: 12px; background: #1d4ed8; border-radius: 2px;"></i>공정 직접 D (m³/일)
+              </span>
+              <span style="display: inline-flex; align-items: center; gap: 0.35rem;">
+                <i style="display: inline-block; width: 12px; height: 12px; background: #0f766e; border-radius: 2px;"></i>전력 간접 I (m³/일)
+              </span>
+            </div>
+          </div>
+          <div id="scenario-bars" style="display: flex; flex-direction: column; gap: 0.85rem;"></div>
+        </div>
+      </section>
     </section>
   </main>
 </body>
